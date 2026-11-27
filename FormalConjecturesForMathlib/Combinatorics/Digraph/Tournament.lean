@@ -15,6 +15,9 @@ limitations under the License.
 -/
 module
 
+public import Mathlib.Algebra.BigOperators.Group.Finset.Piecewise
+public import Mathlib.Algebra.BigOperators.Ring.Finset
+public import Mathlib.Algebra.Order.BigOperators.Group.Finset
 public import Mathlib.Combinatorics.Digraph.Basic
 public import Mathlib.Combinatorics.Digraph.Orientation
 public import Mathlib.Combinatorics.SimpleGraph.Basic
@@ -75,5 +78,51 @@ It is defined as `#Hom(D, D') / |W|^{|V|}`.
 noncomputable def homDensity (D : Digraph V) (D' : Digraph W)
     [DecidableRel D.Adj] [DecidableRel D'.Adj] : ℝ :=
   (homCount D D' : ℝ) / (Fintype.card W : ℝ) ^ (Fintype.card V)
+
+/--
+In a tournament on a nonempty finite vertex type, some vertex is beaten by at most half of the
+other vertices: twice its in-degree plus one is at most the number of vertices.
+
+Indeed the in-degree and the out-degree of a vertex add up to the number of other vertices, and
+the in-degrees and the out-degrees have the same sum.
+-/
+theorem IsTournament.exists_two_mul_card_filter_adj_add_one_le [Nonempty V] {G : Digraph V}
+    [DecidableRel G.Adj] (hG : G.IsTournament) :
+    ∃ v, 2 * (Finset.univ.filter (G.Adj · v)).card + 1 ≤ Fintype.card V := by
+  classical
+  by_contra hcon
+  have hbig : ∀ v : V, Fintype.card V ≤ 2 * ∑ x : V, if G.Adj x v then 1 else 0 := by
+    intro v
+    by_contra h
+    exact hcon ⟨v, by rw [Finset.card_filter]; omega⟩
+  have hsum : ∀ v : V, (∑ x : V, if G.Adj x v then 1 else 0) +
+      (∑ x : V, if G.Adj v x then 1 else 0) + 1 ≤ Fintype.card V := by
+    intro v
+    have h1 : (∑ x : V, if x = v then 1 else 0) = 1 := by simp
+    calc _ = ∑ x : V, ((if G.Adj x v then 1 else 0) + (if G.Adj v x then 1 else 0) +
+            (if x = v then 1 else 0)) := by
+          rw [Finset.sum_add_distrib, Finset.sum_add_distrib, h1]
+      _ ≤ ∑ _x : V, 1 := by
+          apply Finset.sum_le_sum
+          intro x _
+          by_cases hx : x = v
+          · simp [hx, hG.1 v]
+          · have hiff := hG.2 x v hx
+            by_cases hxv : G.Adj x v
+            · simp [hxv, hiff.1 hxv, hx]
+            · have hvx : G.Adj v x := by
+                by_contra h
+                exact hxv (hiff.2 h)
+              simp [hxv, hvx, hx]
+      _ = Fintype.card V := by simp
+  have hswap : (∑ v : V, ∑ x : V, if G.Adj x v then 1 else 0) =
+      ∑ v : V, ∑ x : V, if G.Adj v x then 1 else 0 := Finset.sum_comm
+  have hlow := Finset.sum_le_sum (fun v (_ : v ∈ (Finset.univ : Finset V)) => hbig v)
+  have hup := Finset.sum_le_sum (fun v (_ : v ∈ (Finset.univ : Finset V)) => hsum v)
+  simp only [Finset.sum_add_distrib, Finset.sum_const, Finset.card_univ, smul_eq_mul,
+    ← Finset.mul_sum] at hlow hup
+  rw [← hswap] at hup
+  have hpos : 0 < Fintype.card V := Fintype.card_pos
+  omega
 
 end Digraph

@@ -128,7 +128,44 @@ This is the statement for $f(2)$.
 -/
 @[category research solved, AMS 5]
 theorem erdos_902.variants.f_two : f 2 = 7 := by
-  sorry
+  refine le_antisymm f_two_le (le_csInf ⟨7, ?_⟩ ?_)
+  · refine ⟨by norm_num, ⟨fun a b => b - a ∈ ({1, 2, 4} : Finset (Fin 7))⟩,
+      ⟨by decide, by decide⟩, ?_⟩
+    intro E hE
+    obtain ⟨a, b, hab, rfl⟩ := Finset.card_eq_two.1 hE
+    have key : ∀ a b : Fin 7, a ≠ b → ∃ x, x ≠ a ∧ x ≠ b ∧
+        a - x ∈ ({1, 2, 4} : Finset (Fin 7)) ∧ b - x ∈ ({1, 2, 4} : Finset (Fin 7)) := by
+      decide
+    obtain ⟨x, hxa, hxb, ha, hb⟩ := key a b hab
+    refine ⟨x, by simp [hxa, hxb], fun e he => ?_⟩
+    rcases Finset.mem_insert.1 he with rfl | he
+    · exact ha
+    · rw [Finset.mem_singleton.1 he]
+      exact hb
+  · -- Some vertex `v` has in-degree at most `(m - 1) / 2`, and it is beaten by three distinct
+    -- vertices: `a` dominating `{u, v}`, `b` dominating `{a, v}` and `c` dominating `{b, v}`.
+    rintro m ⟨hm, G, hG, hS⟩
+    classical
+    have : Nontrivial (Fin m) := Fin.nontrivial_iff_two_le.mpr hm
+    obtain ⟨v, hv⟩ := hG.exists_two_mul_card_filter_adj_add_one_le
+    rw [Fintype.card_fin] at hv
+    obtain ⟨u, hu⟩ := exists_ne v
+    obtain ⟨a, ha, haE⟩ := hS {u, v} (Finset.card_pair hu)
+    obtain ⟨b, hb, hbE⟩ := hS {a, v} (Finset.card_pair fun h => ha (by simp [h]))
+    obtain ⟨c, hc, hcE⟩ := hS {b, v} (Finset.card_pair fun h => hb (by simp [h]))
+    have hab : a ≠ b := fun h => hb (by simp [h])
+    have hbc : b ≠ c := fun h => hc (by simp [h])
+    have hac : a ≠ c := fun h => (hG.2 a b hab).1 (h ▸ hcE b (by simp)) (hbE a (by simp))
+    have h3 : ({a, b, c} : Finset (Fin m)).card = 3 :=
+      Finset.card_eq_three.mpr ⟨a, b, c, hab, hac, hbc, rfl⟩
+    have hsub : ({a, b, c} : Finset (Fin m)) ⊆ Finset.univ.filter (G.Adj · v) := by
+      intro x hx
+      simp only [Finset.mem_insert, Finset.mem_singleton] at hx
+      refine Finset.mem_filter.mpr ⟨Finset.mem_univ _, ?_⟩
+      rcases hx with rfl | rfl | rfl
+      exacts [haE v (by simp), hbE v (by simp), hcE v (by simp)]
+    have h4 := Finset.card_le_card hsub
+    omega
 
 /--
 Erdős [Er63c] proved
